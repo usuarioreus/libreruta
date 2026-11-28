@@ -1,0 +1,18 @@
+{
+  "name": "LibreRuta - Mapas y Rutas GPS",
+  "short_name": "LibreRuta",
+  "description": "Planificador de rutas outdoor, importador GPX/KML y navegación GPS gratuita.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#111827",
+  "theme_color": "#709614",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/854/854878.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

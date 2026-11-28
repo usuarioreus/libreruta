@@ -1,0 +1,1395 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>LibreRuta Android | Interfaz Estilo Komoot Gratuita</title>
+    <link rel="manifest" href="./manifest.json">
+    <meta name="theme-color" content="#709614">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+    <!-- Leaflet.js CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        komoot: {
+                            lime: '#709614',
+                            bright: '#84b018',
+                            hover: '#5f8010',
+                            tint: '#f3f7e8',
+                            border: '#d6e3b5',
+                            dark: '#2b3036',
+                            darker: '#1f2328',
+                            slate: '#4a525d'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', sans-serif;
+            background-color: #121519;
+            overflow: hidden;
+        }
+
+        /* Marco realista de dispositivo Android */
+        .phone-shell {
+            width: 100%;
+            max-width: 412px;
+            height: 860px;
+            max-height: 94vh;
+            border-radius: 44px;
+            border: 11px solid #1e2227;
+            box-shadow: 0 30px 70px rgba(0, 0, 0, 0.75), 0 0 0 2px #363c45, inset 0 0 0 2px #0d0f12;
+            position: relative;
+            overflow: hidden;
+            background: #f4f5f7;
+            transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        /* Modo Pantalla Completa */
+        .phone-shell.fullscreen-mode {
+            max-width: 100vw !important;
+            width: 100vw !important;
+            height: 100vh !important;
+            max-height: 100vh !important;
+            border-radius: 0 !important;
+            border: none !important;
+            box-shadow: none !important;
+        }
+
+        @media (max-width: 480px) {
+            .phone-shell {
+                max-width: 100vw;
+                height: 100vh;
+                max-height: 100vh;
+                border-radius: 0;
+                border: none;
+            }
+            #frame-toggle-btn {
+                display: none !important;
+            }
+        }
+
+        /* Scrollbars limpios estilo Android */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Mapas Leaflet dentro del dispositivo */
+        #planner-map, #nav-map {
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            background: #e5e7eb;
+        }
+
+        .leaflet-control-attribution {
+            font-size: 9px !important;
+            background: rgba(255, 255, 255, 0.8) !important;
+            color: #4b5563 !important;
+            border-top-left-radius: 6px;
+        }
+        .leaflet-control-zoom {
+            display: none !important;
+        }
+
+        /* Pulso GPS Android */
+        .gps-dot {
+            width: 20px;
+            height: 20px;
+            background: #2563eb;
+            border: 3px solid #ffffff;
+            border-radius: 50%;
+            box-shadow: 0 2px 8px rgba(37, 99, 235, 0.6);
+            animation: gpsPulse 2s infinite;
+        }
+        @keyframes gpsPulse {
+            0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.65); }
+            70% { box-shadow: 0 0 0 16px rgba(37, 99, 235, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center relative bg-gradient-to-br from-slate-900 via-[#15191e] to-black">
+
+    <!-- BOTÓN EXTERIOR PARA ALTERNAR ENTRE VISTA TELÉFONO ANDROID Y PANTALLA COMPLETA -->
+    <button id="frame-toggle-btn" class="fixed top-4 right-4 z-50 flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-komoot-dark hover:bg-komoot-darker text-white text-xs font-bold border border-slate-700 shadow-2xl transition">
+        <i id="frame-toggle-icon" data-lucide="maximize-2" class="w-4 h-4 text-komoot-bright"></i>
+        <span id="frame-toggle-text">Pantalla Completa</span>
+    </button>
+
+    <!-- CONTENEDOR PRINCIPAL DEL SMARTPHONE ANDROID -->
+    <div id="android-device" class="phone-shell flex flex-col">
+
+        <!-- BARRA DE ESTADO ANDROID (Hora, Wi-Fi, GPS, Batería + Cámara Perforada) -->
+        <div id="android-statusbar" class="h-8 bg-komoot-darker text-white px-5 flex items-center justify-between text-[11px] font-semibold shrink-0 z-40 select-none relative">
+            <div class="flex items-center gap-1.5">
+                <span id="android-clock">20:08</span>
+                <span class="px-1.5 py-0.2 rounded bg-komoot-lime/30 text-komoot-bright text-[9px] font-bold">GPS</span>
+            </div>
+            <!-- Cámara frontal estilo Punch-Hole Android -->
+            <div class="w-3.5 h-3.5 rounded-full bg-black border border-slate-700 shadow-inner"></div>
+            <div class="flex items-center gap-1.5 text-slate-200">
+                <i data-lucide="wifi" class="w-3.5 h-3.5"></i>
+                <i data-lucide="signal" class="w-3.5 h-3.5"></i>
+                <div class="flex items-center gap-0.5">
+                    <span class="text-[10px]">94%</span>
+                    <i data-lucide="battery-charging" class="w-4 h-4 text-komoot-bright"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- ÁREA DE CONTENIDO DINÁMICO DE LAS 4 PANTALLAS -->
+        <main class="flex-1 relative overflow-hidden bg-[#f3f4f6] text-komoot-dark">
+
+            <!-- ===================================================================== -->
+            <!-- PANTALLA 1: DESCUBRIR (FEED COMUNITARIO ESTILO KOMOOT / WIKILOC)      -->
+            <!-- ===================================================================== -->
+            <section id="view-discover" class="view-screen absolute inset-0 flex flex-col bg-[#f3f4f6]">
+                
+                <!-- Cabecera Komoot Descubrir -->
+                <div class="bg-komoot-dark text-white px-4 pt-3 pb-3.5 shrink-0 shadow-md z-10">
+                    <div class="flex items-center justify-between mb-2.5">
+                        <div class="flex items-center gap-2">
+                            <div class="w-8 h-8 rounded-xl bg-komoot-bright flex items-center justify-center shadow">
+                                <i data-lucide="compass" class="w-5 h-5 text-white"></i>
+                            </div>
+                            <div>
+                                <h1 class="text-base font-extrabold tracking-tight leading-none">LibreRuta</h1>
+                                <span class="text-[10px] text-komoot-bright font-semibold">Comunidad • Gratis</span>
+                            </div>
+                        </div>
+
+                        <!-- Botón Importar GPX o Enlace Wikiloc/Komoot -->
+                        <button id="btn-open-import-modal" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-komoot-bright hover:bg-komoot-lime text-white text-xs font-bold shadow transition">
+                            <i data-lucide="download-cloud" class="w-3.5 h-3.5"></i>
+                            <span>Importar Wikiloc / GPX</span>
+                        </button>
+                    </div>
+
+                    <!-- Buscador de rutas comunitarias -->
+                    <div class="relative mb-2.5">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input id="discover-search" type="text" placeholder="Buscar rutas, picos, usuarios o zonas..." class="w-full pl-9 pr-3 py-2 rounded-xl bg-komoot-darker border border-slate-700 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-komoot-bright" />
+                    </div>
+
+                    <!-- Filtros rápidos por deporte y dificultad -->
+                    <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                        <button data-filter-sport="all" class="filter-chip active px-3 py-1 rounded-full text-xs font-bold bg-komoot-bright text-white shrink-0 transition">Todos</button>
+                        <button data-filter-sport="Senderismo" class="filter-chip px-3 py-1 rounded-full text-xs font-semibold bg-komoot-darker text-slate-300 hover:text-white shrink-0 transition">🥾 Senderismo</button>
+                        <button data-filter-sport="MTB" class="filter-chip px-3 py-1 rounded-full text-xs font-semibold bg-komoot-darker text-slate-300 hover:text-white shrink-0 transition">🚵 MTB</button>
+                        <button data-filter-sport="Ciclismo" class="filter-chip px-3 py-1 rounded-full text-xs font-semibold bg-komoot-darker text-slate-300 hover:text-white shrink-0 transition">🚴 Ciclismo</button>
+                        <button data-filter-sport="Trail" class="filter-chip px-3 py-1 rounded-full text-xs font-semibold bg-komoot-darker text-slate-300 hover:text-white shrink-0 transition">🏃 Trail</button>
+                    </div>
+                </div>
+
+                <!-- Subbarra Filtro de Dificultad -->
+                <div class="bg-white border-b border-slate-200 px-4 py-2 flex items-center justify-between text-xs shrink-0">
+                    <span class="text-slate-500 font-medium">Dificultad:</span>
+                    <div class="flex items-center gap-1">
+                        <button data-diff="all" class="diff-btn active px-2.5 py-0.5 rounded-md font-bold bg-komoot-tint text-komoot-lime border border-komoot-border">Todas</button>
+                        <button data-diff="Fácil" class="diff-btn px-2 py-0.5 rounded-md font-medium text-slate-600 hover:bg-slate-100">Fácil</button>
+                        <button data-diff="Moderada" class="diff-btn px-2 py-0.5 rounded-md font-medium text-slate-600 hover:bg-slate-100">Moderada</button>
+                        <button data-diff="Difícil" class="diff-btn px-2 py-0.5 rounded-md font-medium text-slate-600 hover:bg-slate-100">Difícil</button>
+                    </div>
+                </div>
+
+                <!-- Feed de Tarjetas Comunitarias -->
+                <div id="community-feed" class="flex-1 overflow-y-auto p-3.5 space-y-4">
+                    <!-- Se renderiza dinámicamente con JS -->
+                </div>
+            </section>
+
+            <!-- ===================================================================== -->
+            <!-- PANTALLA 2: PLANIFICADOR / MAPA INTERACTIVO ESTILO KOMOOT             -->
+            <!-- ===================================================================== -->
+            <section id="view-planner" class="view-screen hidden absolute inset-0 flex flex-col">
+                
+                <!-- Barra Superior Flotante Estilo Komoot -->
+                <div class="absolute top-3 left-3 right-3 z-20 space-y-2 pointer-events-none">
+                    <!-- Buscador de lugar + selector de mapa -->
+                    <div class="flex items-center gap-2 pointer-events-auto">
+                        <div class="flex-1 bg-white rounded-2xl shadow-lg border border-slate-200/90 flex items-center px-3 py-2">
+                            <i data-lucide="search" class="w-4 h-4 text-komoot-lime mr-2 shrink-0"></i>
+                            <input id="place-search-input" type="text" placeholder="Buscar lugar o añadir punto..." class="w-full text-xs font-medium text-komoot-dark focus:outline-none" />
+                            <button id="btn-search-place" class="text-[11px] font-bold text-komoot-lime px-2 py-0.5 rounded bg-komoot-tint">Ir</button>
+                        </div>
+
+                        <!-- Selector de Capas de Mapa -->
+                        <div class="relative">
+                            <button id="btn-map-layers" class="w-10 h-10 rounded-2xl bg-white shadow-lg border border-slate-200 flex items-center justify-center text-komoot-dark">
+                                <i data-lucide="layers" class="w-5 h-5 text-komoot-lime"></i>
+                            </button>
+                            <div id="planner-layers-dropdown" class="hidden absolute right-0 top-12 w-48 bg-white rounded-2xl shadow-2xl border border-slate-200 p-1.5 space-y-1 z-30">
+                                <div class="px-2.5 py-1 text-[10px] font-extrabold uppercase text-slate-400">Mapas Gratis</div>
+                                <button data-tile="opentopo" class="tile-choice active w-full text-left px-3 py-2 rounded-xl text-xs font-bold bg-komoot-tint text-komoot-lime">OpenTopoMap (Relieve)</button>
+                                <button data-tile="osm" class="tile-choice w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100">OpenStreetMap</button>
+                                <button data-tile="cyclosm" class="tile-choice w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100">CyclOSM (Bici/Sendero)</button>
+                                <button data-tile="satellite" class="tile-choice w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100">Satélite HD</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Selector de Deporte estilo Komoot + Herramientas rápidas -->
+                    <div class="flex items-center justify-between gap-1.5 pointer-events-auto">
+                        <div class="bg-white/95 backdrop-blur rounded-2xl shadow-md border border-slate-200 p-1 flex items-center gap-1 overflow-x-auto no-scrollbar">
+                            <button data-psport="hiking" class="psport-btn active px-2.5 py-1 rounded-xl text-[11px] font-bold bg-komoot-lime text-white transition">Senderismo</button>
+                            <button data-psport="mtb" class="psport-btn px-2.5 py-1 rounded-xl text-[11px] font-semibold text-slate-600 hover:bg-slate-100 transition">MTB</button>
+                            <button data-psport="road" class="psport-btn px-2.5 py-1 rounded-xl text-[11px] font-semibold text-slate-600 hover:bg-slate-100 transition">Carretera</button>
+                            <button data-psport="trail" class="psport-btn px-2.5 py-1 rounded-xl text-[11px] font-semibold text-slate-600 hover:bg-slate-100 transition">Running</button>
+                        </div>
+
+                        <!-- Botones Deshacer / Limpiar / Importar -->
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button id="btn-planner-undo" title="Deshacer último punto" class="w-8 h-8 rounded-xl bg-white shadow-md border border-slate-200 flex items-center justify-center text-slate-700 active:scale-95">
+                                <i data-lucide="undo-2" class="w-4 h-4"></i>
+                            </button>
+                            <button id="btn-planner-clear" title="Limpiar ruta" class="w-8 h-8 rounded-xl bg-white shadow-md border border-slate-200 flex items-center justify-center text-rose-600 active:scale-95">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Mapa Leaflet -->
+                <div id="planner-map" class="flex-1"></div>
+
+                <!-- Botón Flotante Centrar Ruta -->
+                <button id="btn-center-route" class="absolute right-3 bottom-64 z-20 w-10 h-10 rounded-full bg-white shadow-lg border border-slate-200 flex items-center justify-center text-komoot-dark">
+                    <i data-lucide="crosshair" class="w-5 h-5 text-komoot-lime"></i>
+                </button>
+
+                <!-- Tarjeta Inferior Deslizable Estilo Komoot -->
+                <div id="planner-bottom-sheet" class="bg-white rounded-t-3xl shadow-[0_-8px_30px_rgba(0,0,0,0.16)] border-t border-slate-200 px-4 pt-2.5 pb-3.5 z-20 shrink-0 transition-all">
+                    <!-- Tirador visual -->
+                    <div id="sheet-handle" class="w-10 h-1 bg-slate-300 rounded-full mx-auto mb-2 cursor-pointer"></div>
+
+                    <!-- Título y botón guardar -->
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-komoot-bright"></span>
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-komoot-lime">Toca el mapa para trazar puntos</span>
+                            </div>
+                            <h2 id="planner-route-name" class="text-sm font-extrabold text-komoot-dark truncate">Travesía Laguna Grande de Gredos</h2>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button id="btn-save-route" title="Guardar en Perfil" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-komoot-dark">
+                                <i data-lucide="bookmark" class="w-4 h-4 text-komoot-lime"></i>
+                            </button>
+                            <button id="btn-download-gpx" title="Descargar archivo GPX" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-komoot-dark">
+                                <i data-lucide="share-2" class="w-4 h-4 text-slate-700"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Estadísticas Principales Komoot (Duración, Distancia, Desnivel +, Desnivel -) -->
+                    <div class="grid grid-cols-4 gap-1.5 bg-slate-50 rounded-2xl p-2 border border-slate-200/80 mb-2.5 text-center">
+                        <div>
+                            <div class="text-[10px] font-semibold text-slate-500">Duración</div>
+                            <div id="p-stat-time" class="text-xs font-extrabold text-komoot-dark">2h 15m</div>
+                        </div>
+                        <div class="border-l border-slate-200">
+                            <div class="text-[10px] font-semibold text-slate-500">Distancia</div>
+                            <div id="p-stat-dist" class="text-xs font-extrabold text-komoot-dark">6.4 km</div>
+                        </div>
+                        <div class="border-l border-slate-200">
+                            <div class="text-[10px] font-semibold text-slate-500">Subida</div>
+                            <div id="p-stat-gain" class="text-xs font-extrabold text-komoot-lime">+425 m</div>
+                        </div>
+                        <div class="border-l border-slate-200">
+                            <div class="text-[10px] font-semibold text-slate-500">Bajada</div>
+                            <div id="p-stat-loss" class="text-xs font-extrabold text-slate-700">-250 m</div>
+                        </div>
+                    </div>
+
+                    <!-- Barra de Tipos de Superficie estilo Komoot -->
+                    <div class="mb-2.5">
+                        <div class="flex items-center justify-between text-[10px] font-semibold text-slate-500 mb-1">
+                            <span>Superficie: <strong class="text-komoot-dark">68% Sendero</strong> • 22% Pista • 10% Asfalto</span>
+                            <span id="p-max-alt" class="text-komoot-lime font-bold">Máx: 2.170 m</span>
+                        </div>
+                        <div class="w-full h-2 rounded-full overflow-hidden flex bg-slate-200">
+                            <div class="bg-komoot-lime h-full" style="width: 68%" title="Sendero natural"></div>
+                            <div class="bg-amber-500 h-full" style="width: 22%" title="Pista forestal"></div>
+                            <div class="bg-slate-600 h-full" style="width: 10%" title="Asfalto"></div>
+                        </div>
+                    </div>
+
+                    <!-- Perfil de Elevación Interactivo -->
+                    <div class="h-20 w-full mb-2.5 bg-slate-50 rounded-xl p-1 border border-slate-200/70">
+                        <canvas id="komootElevationChart"></canvas>
+                    </div>
+
+                    <!-- Botón Verde Brillante "Iniciar Navegación" -->
+                    <button id="btn-start-navigation" class="w-full py-3 rounded-2xl bg-komoot-bright hover:bg-komoot-lime active:scale-[0.99] text-white font-extrabold text-sm shadow-lg shadow-komoot-lime/30 flex items-center justify-center gap-2 transition">
+                        <i data-lucide="navigation" class="w-4 h-4 fill-white"></i>
+                        <span>Iniciar Navegación</span>
+                    </button>
+                </div>
+            </section>
+
+            <!-- ===================================================================== -->
+            <!-- PANTALLA 3: NAVEGACIÓN GPS EN VIVO PASO A PASO                        -->
+            <!-- ===================================================================== -->
+            <section id="view-navigate" class="view-screen hidden absolute inset-0 flex flex-col bg-komoot-darker">
+                
+                <!-- Banner Superior de Instrucción Paso a Paso Estilo Komoot -->
+                <div class="bg-komoot-dark text-white p-3.5 shadow-xl z-20 border-b border-slate-700 shrink-0">
+                    <div class="flex items-center gap-3.5">
+                        <div class="w-14 h-14 rounded-2xl bg-komoot-bright flex flex-col items-center justify-center shrink-0 shadow-lg">
+                            <i id="nav-turn-icon" data-lucide="corner-up-right" class="w-8 h-8 text-white"></i>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-baseline gap-2">
+                                <span id="nav-turn-dist" class="text-2xl font-black text-komoot-bright">140 m</span>
+                                <span class="text-xs font-semibold text-slate-400">próximo desvío</span>
+                            </div>
+                            <p id="nav-instruction" class="text-sm font-bold text-white truncate">Gira a la derecha hacia Senda de los Barrerones</p>
+                        </div>
+                        <button id="btn-voice-toggle" class="p-2.5 rounded-xl bg-komoot-darker border border-slate-700 text-komoot-bright">
+                            <i data-lucide="volume-2" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Mapa de Navegación Centrado -->
+                <div class="relative flex-1">
+                    <div id="nav-map"></div>
+
+                    <!-- Brújula / Rumbo Flotante -->
+                    <div class="absolute top-3 right-3 z-20 bg-komoot-dark/95 text-white px-3 py-2 rounded-2xl shadow-lg border border-slate-700 flex items-center gap-2">
+                        <i data-lucide="compass" class="w-4 h-4 text-komoot-bright"></i>
+                        <span id="nav-compass" class="text-xs font-extrabold">NO • 315°</span>
+                    </div>
+
+                    <!-- Indicador Estado GPS Real / Simulado -->
+                    <div class="absolute top-3 left-3 z-20 bg-komoot-dark/95 text-white px-3 py-1.5 rounded-full shadow-lg border border-slate-700 flex items-center gap-1.5 text-[11px] font-semibold">
+                        <span class="w-2 h-2 rounded-full bg-komoot-bright animate-ping"></span>
+                        <span id="nav-gps-status">GPS Activo</span>
+                    </div>
+                </div>
+
+                <!-- Panel Inferior de Telemetría y Controles de Navegación -->
+                <div class="bg-komoot-dark text-white p-4 rounded-t-3xl shadow-2xl border-t border-slate-700 z-20 shrink-0">
+                    <div class="grid grid-cols-4 gap-2 text-center mb-3.5">
+                        <div class="bg-komoot-darker rounded-2xl p-2 border border-slate-800">
+                            <div class="text-[10px] text-slate-400 font-semibold">Velocidad</div>
+                            <div id="nav-speed" class="text-lg font-black text-komoot-bright">4.8</div>
+                            <div class="text-[9px] text-slate-400">km/h</div>
+                        </div>
+                        <div class="bg-komoot-darker rounded-2xl p-2 border border-slate-800">
+                            <div class="text-[10px] text-slate-400 font-semibold">Recorrido</div>
+                            <div id="nav-covered" class="text-lg font-black text-white">1.25</div>
+                            <div class="text-[9px] text-slate-400">km</div>
+                        </div>
+                        <div class="bg-komoot-darker rounded-2xl p-2 border border-slate-800">
+                            <div class="text-[10px] text-slate-400 font-semibold">Tiempo</div>
+                            <div id="nav-timer" class="text-lg font-black text-white">00:18</div>
+                            <div class="text-[9px] text-slate-400">min</div>
+                        </div>
+                        <div class="bg-komoot-darker rounded-2xl p-2 border border-slate-800">
+                            <div class="text-[10px] text-slate-400 font-semibold">Altitud</div>
+                            <div id="nav-altitude" class="text-lg font-black text-amber-400">1.945</div>
+                            <div class="text-[9px] text-slate-400">m</div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2.5">
+                        <button id="btn-nav-pause" class="flex-1 py-3 rounded-2xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition">
+                            <i id="pause-icon" data-lucide="pause" class="w-4 h-4"></i>
+                            <span id="pause-text">Pausar</span>
+                        </button>
+                        <button id="btn-nav-stop" class="flex-1 py-3 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition">
+                            <i data-lucide="square" class="w-4 h-4 fill-white"></i>
+                            <span>Finalizar Ruta</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===================================================================== -->
+            <!-- PANTALLA 4: PERFIL / MIS RUTAS Y MAPAS OFFLINE GRATUITOS              -->
+            <!-- ===================================================================== -->
+            <section id="view-profile" class="view-screen hidden absolute inset-0 flex flex-col bg-[#f3f4f6]">
+                
+                <!-- Cabecera Perfil Estilo Komoot -->
+                <div class="bg-komoot-dark text-white px-4 pt-4 pb-5 shrink-0">
+                    <div class="flex items-center gap-3.5 mb-4">
+                        <div class="w-14 h-14 rounded-full bg-gradient-to-tr from-komoot-lime to-komoot-bright p-0.5 shadow-lg">
+                            <div class="w-full h-full rounded-full bg-komoot-darker flex items-center justify-center text-lg font-black text-white">
+                                EXPL
+                            </div>
+                        </div>
+                        <div class="flex-1">
+                            <div class="flex items-center gap-2">
+                                <h2 class="text-base font-extrabold">Explorador LibreRuta</h2>
+                                <span class="px-2 py-0.5 rounded-full bg-komoot-bright/20 border border-komoot-bright text-komoot-bright text-[10px] font-bold">MUNDO DESBLOQUEADO</span>
+                            </div>
+                            <p class="text-xs text-slate-300 mt-0.5">Todas las regiones y mapas offline gratis</p>
+                        </div>
+                    </div>
+
+                    <!-- Estadísticas Totales del Usuario -->
+                    <div class="grid grid-cols-3 gap-2 bg-komoot-darker/90 rounded-2xl p-3 border border-slate-700/80 text-center">
+                        <div>
+                            <div class="text-base font-black text-komoot-bright" id="profile-total-km">148.6 km</div>
+                            <div class="text-[10px] text-slate-400 font-semibold uppercase">Distancia Total</div>
+                        </div>
+                        <div class="border-l border-slate-700">
+                            <div class="text-base font-black text-white" id="profile-total-ele">+4.820 m</div>
+                            <div class="text-[10px] text-slate-400 font-semibold uppercase">Desnivel Acum.</div>
+                        </div>
+                        <div class="border-l border-slate-700">
+                            <div class="text-base font-black text-white" id="profile-total-tours">12</div>
+                            <div class="text-[10px] text-slate-400 font-semibold uppercase">Rutas Hechas</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sub-pestañas: Rutas Guardadas vs Mapas Offline -->
+                <div class="bg-white border-b border-slate-200 px-4 flex shrink-0">
+                    <button data-ptab="saved" class="profile-tab active flex-1 py-3 text-xs font-extrabold text-komoot-lime border-b-2 border-komoot-lime transition">
+                        Rutas Guardadas (<span id="saved-routes-count">2</span>)
+                    </button>
+                    <button data-ptab="offline" class="profile-tab flex-1 py-3 text-xs font-bold text-slate-500 border-b-2 border-transparent hover:text-komoot-dark transition">
+                        Mapas Offline (Gratis)
+                    </button>
+                </div>
+
+                <!-- Contenido Sub-pestaña: Rutas Guardadas -->
+                <div id="ptab-saved" class="flex-1 overflow-y-auto p-3.5 space-y-3">
+                    <!-- Se rellena dinámicamente -->
+                </div>
+
+                <!-- Contenido Sub-pestaña: Mapas Offline sin Bloqueos -->
+                <div id="ptab-offline" class="hidden flex-1 overflow-y-auto p-3.5 space-y-3">
+                    <div class="bg-komoot-tint border border-komoot-border rounded-2xl p-3 flex items-start gap-2.5">
+                        <i data-lucide="shield-check" class="w-5 h-5 text-komoot-lime shrink-0 mt-0.5"></i>
+                        <div class="text-xs text-komoot-dark">
+                            <strong class="font-extrabold">Sin compras ni regiones bloqueadas:</strong> Descarga cualquier comarca o parque natural en la memoria de tu Android para navegar sin cobertura.
+                        </div>
+                    </div>
+
+                    <div id="offline-regions-list" class="space-y-2.5">
+                        <!-- Regiones descargables -->
+                    </div>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- ===================================================================== -->
+        <!-- BARRA DE NAVEGACIÓN INFERIOR FIJA ESTILO ANDROID / KOMOOT (4 PESTAÑAS) -->
+        <!-- ===================================================================== -->
+        <nav class="h-16 bg-white border-t border-slate-200 px-2 flex items-center justify-around shrink-0 z-30 select-none">
+            <button data-tab="discover" class="bottom-nav-btn active flex flex-col items-center justify-center w-16 py-1 text-komoot-lime transition">
+                <i data-lucide="compass" class="w-5 h-5 mb-0.5"></i>
+                <span class="text-[10px] font-extrabold">Descubrir</span>
+            </button>
+            <button data-tab="planner" class="bottom-nav-btn flex flex-col items-center justify-center w-16 py-1 text-slate-500 hover:text-komoot-dark transition">
+                <i data-lucide="map" class="w-5 h-5 mb-0.5"></i>
+                <span class="text-[10px] font-bold">Planificar</span>
+            </button>
+            <button data-tab="navigate" class="bottom-nav-btn flex flex-col items-center justify-center w-16 py-1 text-slate-500 hover:text-komoot-dark transition">
+                <i data-lucide="navigation" class="w-5 h-5 mb-0.5"></i>
+                <span class="text-[10px] font-bold">Navegar</span>
+            </button>
+            <button data-tab="profile" class="bottom-nav-btn flex flex-col items-center justify-center w-16 py-1 text-slate-500 hover:text-komoot-dark transition">
+                <i data-lucide="user" class="w-5 h-5 mb-0.5"></i>
+                <span class="text-[10px] font-bold">Perfil</span>
+            </button>
+        </nav>
+
+        <!-- BARRA DE GESTOS ANDROID INFERIOR -->
+        <div class="h-4 bg-white flex items-center justify-center shrink-0">
+            <div class="w-28 h-1 rounded-full bg-slate-800/80"></div>
+        </div>
+
+        <!-- ===================================================================== -->
+        <!-- MODAL DE IMPORTACIÓN GPX / KML / GEOJSON O ENLACE WIKILOC / KOMOOT     -->
+        <!-- ===================================================================== -->
+        <div id="import-modal" class="hidden absolute inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
+            <div class="bg-white rounded-3xl w-full max-w-sm p-4 shadow-2xl border border-slate-200 animate-fade-in">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-base font-extrabold text-komoot-dark">Importar Mapa o Ruta</h3>
+                    <button id="btn-close-import" class="p-1.5 rounded-full bg-slate-100 text-slate-600">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <!-- Opción A: Subir archivo GPX / KML / GeoJSON -->
+                <label for="gpx-file-input" class="cursor-pointer block border-2 border-dashed border-komoot-lime/60 bg-komoot-tint/60 hover:bg-komoot-tint rounded-2xl p-4 text-center mb-3 transition">
+                    <i data-lucide="file-up" class="w-8 h-8 text-komoot-lime mx-auto mb-1.5"></i>
+                    <div class="text-xs font-extrabold text-komoot-dark">Seleccionar archivo .GPX, .KML o .GeoJSON</div>
+                    <div class="text-[11px] text-slate-500 mt-0.5">Desde la memoria de tu Android sin coste</div>
+                </label>
+                <input id="gpx-file-input" type="file" accept=".gpx,.kml,.geojson,.json" class="hidden" />
+
+                <!-- Opción B: Pegar enlace de Wikiloc o Komoot -->
+                <div class="border-t border-slate-200 pt-3">
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">O pega una URL de Wikiloc / Komoot:</label>
+                    <div class="flex gap-1.5">
+                        <input id="external-url-input" type="url" placeholder="https://es.wikiloc.com/rutas-..." class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-komoot-lime" />
+                        <button id="btn-import-url" class="px-3.5 py-2 rounded-xl bg-komoot-bright hover:bg-komoot-lime text-white text-xs font-extrabold">Cargar</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TOAST FLOTANTE DENTRO DEL DISPOSITIVO -->
+        <div id="device-toast" class="hidden absolute top-12 left-1/2 -translate-x-1/2 z-50 bg-komoot-darker/95 text-white px-4 py-2 rounded-full text-xs font-bold shadow-xl border border-slate-700 whitespace-nowrap">
+        </div>
+
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- SCRIPT PRINCIPAL DE LA INTERFAZ ANDROID LIBRERUTA                         -->
+    <!-- ========================================================================= -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+
+            // ---------------------------------------------------------------------
+            // 1. DATOS DE LA COMUNIDAD (ESTILO KOMOOT / WIKILOC)
+            // ---------------------------------------------------------------------
+            const COMMUNITY_TOURS = [
+                {
+                    id: 'tour_1',
+                    author: 'Carlos Montañero',
+                    avatar: 'CM',
+                    badge: 'Pionero Komoot',
+                    timeAgo: 'Hace 3 horas',
+                    title: 'Circular Laguna Grande y Refugio Elola desde la Plataforma',
+                    sport: 'Senderismo',
+                    difficulty: 'Moderada',
+                    distance: 12.8,
+                    gain: 540,
+                    loss: 540,
+                    duration: '4h 10m',
+                    rating: 4.9,
+                    reviewsCount: 84,
+                    highlight: '“Las vistas desde Los Barrerones hacia el Circo de Gredos son espectaculares. Imprescindible llevar agua.”',
+                    image: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80',
+                    coords: [
+                        [40.2789, -5.2361, 1765], [40.2750, -5.2415, 1850], [40.2702, -5.2490, 2005],
+                        [40.2651, -5.2572, 2170], [40.2598, -5.2638, 2045], [40.2543, -5.2704, 1945],
+                        [40.2580, -5.2610, 2060], [40.2670, -5.2510, 2110], [40.2789, -5.2361, 1765]
+                    ]
+                },
+                {
+                    id: 'tour_2',
+                    author: 'Elena BTT',
+                    avatar: 'EB',
+                    badge: 'Experta MTB',
+                    timeAgo: 'Ayer',
+                    title: 'Senderos Rápidos del Pinar de Valsaín y Puerto de la Fuenfría',
+                    sport: 'MTB',
+                    difficulty: 'Difícil',
+                    distance: 34.5,
+                    gain: 980,
+                    loss: 980,
+                    duration: '3h 25m',
+                    rating: 4.8,
+                    reviewsCount: 52,
+                    highlight: '“Subida tendida por pista forestal y bajada fluida por sendero técnico entre pinos centenarios.”',
+                    image: 'https://images.unsplash.com/photo-1544191696-102dbdaeeaa0?auto=format&fit=crop&w=800&q=80',
+                    coords: [
+                        [40.8765, -4.0250, 1190], [40.8620, -4.0380, 1380], [40.8410, -4.0520, 1610],
+                        [40.8245, -4.0615, 1796], [40.8390, -4.0410, 1520], [40.8765, -4.0250, 1190]
+                    ]
+                },
+                {
+                    id: 'tour_3',
+                    author: 'Marc Costa',
+                    avatar: 'MC',
+                    badge: 'Local Guide',
+                    timeAgo: 'Hace 2 días',
+                    title: 'Ruta Costera Acantilados del Garraf y Mirador de Sitges',
+                    sport: 'Ciclismo',
+                    difficulty: 'Fácil',
+                    distance: 42.0,
+                    gain: 410,
+                    loss: 410,
+                    duration: '1h 55m',
+                    rating: 4.7,
+                    reviewsCount: 119,
+                    highlight: '“Asfalto impecable junto al Mediterráneo con miradores brutales al amanecer.”',
+                    image: 'https://images.unsplash.com/photo-1517649763962-0c623066013b?auto=format&fit=crop&w=800&q=80',
+                    coords: [
+                        [41.2372, 1.8059, 12], [41.2510, 1.8540, 95], [41.2645, 1.9020, 145],
+                        [41.2720, 1.9480, 60], [41.2510, 1.8540, 95], [41.2372, 1.8059, 12]
+                    ]
+                },
+                {
+                    id: 'tour_4',
+                    author: 'Laura Trail',
+                    avatar: 'LT',
+                    badge: 'Skyrunner',
+                    timeAgo: 'Hace 4 días',
+                    title: 'Cresta de Montserrat y Sant Jeroni Express',
+                    sport: 'Trail',
+                    difficulty: 'Moderada',
+                    distance: 15.2,
+                    gain: 790,
+                    loss: 790,
+                    duration: '2h 05m',
+                    rating: 5.0,
+                    reviewsCount: 67,
+                    highlight: '“Escaleras naturales de roca conglomerada y vistas 360° de toda Cataluña.”',
+                    image: 'https://images.unsplash.com/photo-1551632811-561732d1e306?auto=format&fit=crop&w=800&q=80',
+                    coords: [
+                        [41.5933, 1.8375, 720], [41.5990, 1.8250, 950], [41.6055, 1.8115, 1236],
+                        [41.5980, 1.8190, 980], [41.5933, 1.8375, 720]
+                    ]
+                }
+            ];
+
+            const OFFLINE_REGIONS = [
+                { id: 'reg_1', name: 'Sierra de Gredos y Valle del Tiétar', size: '64 MB', downloaded: true },
+                { id: 'reg_2', name: 'Parque Natural de Montserrat y Penedès', size: '48 MB', downloaded: true },
+                { id: 'reg_3', name: 'Picos de Europa (Macizo Central)', size: '82 MB', downloaded: false },
+                { id: 'reg_4', name: 'Pirineo Aragonés - Ordesa y Monte Perdido', size: '95 MB', downloaded: false },
+                { id: 'reg_5', name: 'Sierra de Guadarrama y La Pedriza', size: '57 MB', downloaded: false }
+            ];
+
+            // ---------------------------------------------------------------------
+            // 2. ESTADO DE LA APLICACIÓN
+            // ---------------------------------------------------------------------
+            const state = {
+                activeTab: 'discover',
+                selectedSportFilter: 'all',
+                selectedDiffFilter: 'all',
+                searchQuery: '',
+                plannerSport: 'hiking',
+                activeRouteName: 'Travesía Laguna Grande de Gredos',
+                routePoints: [],
+                savedRoutes: [
+                    {
+                        id: 'saved_1',
+                        name: 'Circular Laguna Grande y Refugio Elola',
+                        sport: 'Senderismo',
+                        distance: 12.8,
+                        gain: 540,
+                        coords: COMMUNITY_TOURS[0].coords
+                    },
+                    {
+                        id: 'saved_2',
+                        name: 'Cresta de Montserrat y Sant Jeroni',
+                        sport: 'Trail',
+                        distance: 15.2,
+                        gain: 790,
+                        coords: COMMUNITY_TOURS[3].coords
+                    }
+                ],
+                navInterval: null,
+                navPaused: false,
+                navSeconds: 1080,
+                navProgressIndex: 0
+            };
+
+            const SPORT_SPEEDS = {
+                hiking: { kmh: 4.5, climbFactor: 6 },
+                mtb:    { kmh: 14.0, climbFactor: 2.5 },
+                road:   { kmh: 24.0, climbFactor: 1.5 },
+                trail:  { kmh: 9.0, climbFactor: 3.5 }
+            };
+
+            // ---------------------------------------------------------------------
+            // 3. UTILIDADES DE INTERFAZ Y RELOJ ANDROID
+            // ---------------------------------------------------------------------
+            function updateClock() {
+                const now = new Date();
+                document.getElementById('android-clock').textContent =
+                    now.getHours().toString().padStart(2, '0') + ':' +
+                    now.getMinutes().toString().padStart(2, '0');
+            }
+            updateClock();
+            setInterval(updateClock, 15000);
+
+            function showToast(msg) {
+                const toast = document.getElementById('device-toast');
+                toast.textContent = msg;
+                toast.classList.remove('hidden');
+                clearTimeout(toast._timer);
+                toast._timer = setTimeout(() => toast.classList.add('hidden'), 2800);
+            }
+
+            // Alternar Vista Teléfono Android vs Pantalla Completa
+            const deviceEl = document.getElementById('android-device');
+            const frameBtn = document.getElementById('frame-toggle-btn');
+            frameBtn.addEventListener('click', () => {
+                const isFull = deviceEl.classList.toggle('fullscreen-mode');
+                document.getElementById('frame-toggle-text').textContent = isFull ? 'Vista Teléfono Android' : 'Pantalla Completa';
+                setTimeout(() => {
+                    plannerMap.invalidateSize();
+                    navMap.invalidateSize();
+                }, 360);
+            });
+
+            // ---------------------------------------------------------------------
+            // 4. NAVEGACIÓN ENTRE LAS 4 PESTAÑAS INFERIORES
+            // ---------------------------------------------------------------------
+            function switchTab(tabName) {
+                state.activeTab = tabName;
+                document.querySelectorAll('.view-screen').forEach(sec => sec.classList.add('hidden'));
+                document.getElementById(`view-${tabName}`).classList.remove('hidden');
+
+                document.querySelectorAll('.bottom-nav-btn').forEach(btn => {
+                    const active = btn.dataset.tab === tabName;
+                    btn.classList.toggle('active', active);
+                    btn.classList.toggle('text-komoot-lime', active);
+                    btn.classList.toggle('text-slate-500', !active);
+                });
+
+                if (tabName === 'planner') {
+                    setTimeout(() => {
+                        plannerMap.invalidateSize();
+                        if (state.routePoints.length > 1) {
+                            plannerMap.fitBounds(plannerPolyline.getBounds(), { padding: [35, 35] });
+                        }
+                    }, 60);
+                } else if (tabName === 'navigate') {
+                    startLiveNavigation();
+                } else if (tabName === 'profile') {
+                    renderSavedRoutes();
+                }
+            }
+
+            document.querySelectorAll('.bottom-nav-btn').forEach(btn => {
+                btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+            });
+
+            // ---------------------------------------------------------------------
+            // 5. PANTALLA 1: DESCUBRIR (RENDERIZADO DE FEED COMUNITARIO)
+            // ---------------------------------------------------------------------
+            function renderCommunityFeed() {
+                const container = document.getElementById('community-feed');
+                const filtered = COMMUNITY_TOURS.filter(t => {
+                    const matchSport = state.selectedSportFilter === 'all' || t.sport === state.selectedSportFilter;
+                    const matchDiff = state.selectedDiffFilter === 'all' || t.difficulty === state.selectedDiffFilter;
+                    const q = state.searchQuery.toLowerCase();
+                    const matchQuery = !q || t.title.toLowerCase().includes(q) || t.author.toLowerCase().includes(q) || t.highlight.toLowerCase().includes(q);
+                    return matchSport && matchDiff && matchQuery;
+                });
+
+                if (filtered.length === 0) {
+                    container.innerHTML = `<div class="text-center py-10 text-xs text-slate-500">No se encontraron rutas con esos filtros.</div>`;
+                    return;
+                }
+
+                container.innerHTML = filtered.map(tour => `
+                    <article class="bg-white rounded-3xl shadow-sm border border-slate-200/90 overflow-hidden">
+                        <!-- Cabecera Usuario -->
+                        <div class="p-3 flex items-center justify-between">
+                            <div class="flex items-center gap-2.5">
+                                <div class="w-9 h-9 rounded-full bg-komoot-dark text-white font-extrabold text-xs flex items-center justify-center">${tour.avatar}</div>
+                                <div>
+                                    <div class="text-xs font-extrabold text-komoot-dark leading-tight">${tour.author}</div>
+                                    <div class="text-[10px] text-slate-500">${tour.badge} • ${tour.timeAgo}</div>
+                                </div>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-full bg-komoot-tint text-komoot-lime text-[10px] font-extrabold">${tour.sport}</span>
+                        </div>
+
+                        <!-- Fotografía de Montaña / Ruta -->
+                        <div class="relative h-44 w-full bg-slate-200">
+                            <img src="${tour.image}" alt="${tour.title}" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/600x320/2b3036/84b018?text=LibreRuta+Outdoor'" />
+                            <div class="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between">
+                                <span class="px-2.5 py-1 rounded-lg bg-komoot-darker/85 backdrop-blur-xs text-white text-[10px] font-bold">
+                                    Dificultad: ${tour.difficulty}
+                                </span>
+                                <span class="px-2 py-1 rounded-lg bg-komoot-darker/85 backdrop-blur-xs text-amber-400 text-[11px] font-extrabold flex items-center gap-1">
+                                    ★ ${tour.rating} <span class="text-slate-300 font-normal">(${tour.reviewsCount})</span>
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Cuerpo de la Tarjeta -->
+                        <div class="p-3.5">
+                            <h3 class="text-sm font-extrabold text-komoot-dark leading-snug mb-2">${tour.title}</h3>
+
+                            <!-- Métricas estilo Komoot -->
+                            <div class="grid grid-cols-3 gap-2 bg-slate-50 rounded-xl p-2 border border-slate-200/70 text-center mb-2.5">
+                                <div>
+                                    <div class="text-[10px] text-slate-500">Duración</div>
+                                    <div class="text-xs font-extrabold text-komoot-dark">${tour.duration}</div>
+                                </div>
+                                <div class="border-l border-slate-200">
+                                    <div class="text-[10px] text-slate-500">Distancia</div>
+                                    <div class="text-xs font-extrabold text-komoot-dark">${tour.distance} km</div>
+                                </div>
+                                <div class="border-l border-slate-200">
+                                    <div class="text-[10px] text-slate-500">Desnivel +</div>
+                                    <div class="text-xs font-extrabold text-komoot-lime">+${tour.gain} m</div>
+                                </div>
+                            </div>
+
+                            <!-- Highlight / Comentario de la comunidad -->
+                            <p class="text-[11px] text-slate-600 italic bg-komoot-tint/50 border-l-2 border-komoot-lime px-2.5 py-1.5 rounded-r-lg mb-3">
+                                ${tour.highlight}
+                            </p>
+
+                            <!-- Botones de Acción -->
+                            <div class="flex items-center gap-2">
+                                <button onclick="window.libreApp.loadCommunityTour('${tour.id}')" class="flex-1 py-2.5 rounded-xl bg-komoot-bright hover:bg-komoot-lime text-white text-xs font-extrabold shadow-xs transition">
+                                    Cargar en Mapa
+                                </button>
+                                <button onclick="window.libreApp.downloadTourGPX('${tour.id}')" class="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-komoot-dark text-xs font-bold transition">
+                                    GPX Gratis
+                                </button>
+                            </div>
+                        </div>
+                    </article>
+                `).join('');
+            }
+
+            // Listeners filtros Descubrir
+            document.querySelectorAll('.filter-chip').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.selectedSportFilter = btn.dataset.filterSport;
+                    document.querySelectorAll('.filter-chip').forEach(b => {
+                        b.classList.remove('active', 'bg-komoot-bright', 'text-white');
+                        b.classList.add('bg-komoot-darker', 'text-slate-300');
+                    });
+                    btn.classList.add('active', 'bg-komoot-bright', 'text-white');
+                    btn.classList.remove('bg-komoot-darker', 'text-slate-300');
+                    renderCommunityFeed();
+                });
+            });
+
+            document.querySelectorAll('.diff-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.selectedDiffFilter = btn.dataset.diff;
+                    document.querySelectorAll('.diff-btn').forEach(b => {
+                        b.classList.remove('active', 'bg-komoot-tint', 'text-komoot-lime', 'border', 'border-komoot-border');
+                        b.classList.add('text-slate-600');
+                    });
+                    btn.classList.add('active', 'bg-komoot-tint', 'text-komoot-lime', 'border', 'border-komoot-border');
+                    renderCommunityFeed();
+                });
+            });
+
+            document.getElementById('discover-search').addEventListener('input', (e) => {
+                state.searchQuery = e.target.value;
+                renderCommunityFeed();
+            });
+
+            // ---------------------------------------------------------------------
+            // 6. PANTALLA 2: MAPA PLANIFICADOR LEAFLET Y CHART.JS
+            // ---------------------------------------------------------------------
+            const tileSources = {
+                opentopo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 17, attribution: '© OpenTopoMap' }),
+                osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }),
+                cyclosm: L.tileLayer('https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png', { maxZoom: 20, attribution: '© CyclOSM' }),
+                satellite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18, attribution: '© Esri' })
+            };
+
+            const plannerMap = L.map('planner-map', {
+                center: [40.268, -5.252],
+                zoom: 13,
+                layers: [tileSources.opentopo]
+            });
+
+            const plannerOutline = L.polyline([], { color: '#1f2328', weight: 7, opacity: 0.7 }).addTo(plannerMap);
+            const plannerPolyline = L.polyline([], { color: '#84b018', weight: 4.5, opacity: 1 }).addTo(plannerMap);
+            const plannerMarkers = L.layerGroup().addTo(plannerMap);
+
+            // Gráfico de elevación estilo Komoot
+            const eleCtx = document.getElementById('komootElevationChart').getContext('2d');
+            const eleChart = new Chart(eleCtx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        data: [],
+                        borderColor: '#709614',
+                        borderWidth: 2,
+                        backgroundColor: 'rgba(132, 176, 24, 0.25)',
+                        fill: true,
+                        pointRadius: 0,
+                        tension: 0.3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { display: false },
+                        y: {
+                            ticks: { font: { size: 9 }, color: '#64748b', maxTicksLimit: 3, callback: v => v + 'm' },
+                            grid: { color: 'rgba(148,163,184,0.2)' }
+                        }
+                    }
+                }
+            });
+
+            function calcHaversine(lat1, lon1, lat2, lon2) {
+                const R = 6371;
+                const dLat = (lat2 - lat1) * Math.PI / 180;
+                const dLon = (lon2 - lon1) * Math.PI / 180;
+                const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+                return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            }
+
+            function refreshPlannerRoute(fit = false) {
+                const latlngs = state.routePoints.map(p => [p[0], p[1]]);
+                plannerOutline.setLatLngs(latlngs);
+                plannerPolyline.setLatLngs(latlngs);
+                plannerMarkers.clearLayers();
+
+                let dist = 0, gain = 0, loss = 0, maxEle = 0;
+
+                state.routePoints.forEach((pt, i) => {
+                    if (pt[2] > maxEle) maxEle = pt[2];
+                    if (i > 0) {
+                        const prev = state.routePoints[i - 1];
+                        dist += calcHaversine(prev[0], prev[1], pt[0], pt[1]);
+                        const diff = pt[2] - prev[2];
+                        if (diff > 0) gain += diff;
+                        else loss += Math.abs(diff);
+                    }
+
+                    if (i === 0 || i === state.routePoints.length - 1) {
+                        const isStart = i === 0;
+                        L.marker([pt[0], pt[1]], {
+                            icon: L.divIcon({
+                                className: '',
+                                html: `<div class="w-5 h-5 rounded-full ${isStart ? 'bg-komoot-bright' : 'bg-rose-600'} border-2 border-white shadow flex items-center justify-center text-[9px] font-black text-white">${isStart ? 'A' : 'B'}</div>`,
+                                iconSize: [20, 20],
+                                iconAnchor: [10, 10]
+                            })
+                        }).addTo(plannerMarkers);
+                    }
+                });
+
+                const sp = SPORT_SPEEDS[state.plannerSport];
+                const hoursTotal = (dist / sp.kmh) + ((gain * sp.climbFactor) / 3600);
+                const h = Math.floor(hoursTotal);
+                const m = Math.round((hoursTotal - h) * 60);
+
+                document.getElementById('planner-route-name').textContent = state.activeRouteName;
+                document.getElementById('p-stat-time').textContent = `${h}h ${m.toString().padStart(2, '0')}m`;
+                document.getElementById('p-stat-dist').textContent = `${dist.toFixed(1)} km`;
+                document.getElementById('p-stat-gain').textContent = `+${Math.round(gain)} m`;
+                document.getElementById('p-stat-loss').textContent = `-${Math.round(loss)} m`;
+                document.getElementById('p-max-alt').textContent = `Máx: ${Math.round(maxEle)} m`;
+
+                eleChart.data.labels = state.routePoints.map((_, idx) => idx);
+                eleChart.data.datasets[0].data = state.routePoints.map(p => p[2]);
+                eleChart.update('none');
+
+                if (fit && latlngs.length > 1) {
+                    plannerMap.fitBounds(plannerPolyline.getBounds(), { padding: [35, 35] });
+                }
+            }
+
+            // Añadir puntos tocando el mapa
+            plannerMap.on('click', (e) => {
+                const lastEle = state.routePoints.length ? state.routePoints[state.routePoints.length - 1][2] : 1650;
+                const newEle = Math.round(lastEle + (Math.random() * 55 - 20));
+                state.routePoints.push([e.latlng.lat, e.latlng.lng, newEle]);
+                refreshPlannerRoute(false);
+            });
+
+            document.getElementById('btn-planner-undo').addEventListener('click', () => {
+                state.routePoints.pop();
+                refreshPlannerRoute(false);
+            });
+
+            document.getElementById('btn-planner-clear').addEventListener('click', () => {
+                state.routePoints = [];
+                state.activeRouteName = 'Nueva Ruta Personalizada';
+                refreshPlannerRoute(false);
+                showToast('Mapa limpio: toca para crear puntos');
+            });
+
+            document.getElementById('btn-center-route').addEventListener('click', () => {
+                if (state.routePoints.length > 1) {
+                    plannerMap.fitBounds(plannerPolyline.getBounds(), { padding: [35, 35] });
+                }
+            });
+
+            // Selector deporte planificador
+            document.querySelectorAll('.psport-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.plannerSport = btn.dataset.psport;
+                    document.querySelectorAll('.psport-btn').forEach(b => {
+                        b.classList.remove('active', 'bg-komoot-lime', 'text-white');
+                        b.classList.add('text-slate-600');
+                    });
+                    btn.classList.add('active', 'bg-komoot-lime', 'text-white');
+                    btn.classList.remove('text-slate-600');
+                    refreshPlannerRoute(false);
+                });
+            });
+
+            // Selector capas de mapa
+            const layersDropdown = document.getElementById('planner-layers-dropdown');
+            document.getElementById('btn-map-layers').addEventListener('click', (e) => {
+                e.stopPropagation();
+                layersDropdown.classList.toggle('hidden');
+            });
+            document.querySelectorAll('.tile-choice').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const key = btn.dataset.tile;
+                    Object.values(tileSources).forEach(l => plannerMap.removeLayer(l));
+                    tileSources[key].addTo(plannerMap);
+                    document.querySelectorAll('.tile-choice').forEach(b => {
+                        b.classList.remove('active', 'bg-komoot-tint', 'text-komoot-lime', 'font-bold');
+                        b.classList.add('text-slate-700', 'font-semibold');
+                    });
+                    btn.classList.add('active', 'bg-komoot-tint', 'text-komoot-lime', 'font-bold');
+                    layersDropdown.classList.add('hidden');
+                });
+            });
+
+            // Buscador rápido de lugares (Nominatim OpenStreetMap)
+            document.getElementById('btn-search-place').addEventListener('click', async () => {
+                const q = document.getElementById('place-search-input').value.trim();
+                if (!q) return;
+                showToast(`Buscando "${q}"...`);
+                try {
+                    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=1`);
+                    const data = await res.json();
+                    if (data && data[0]) {
+                        plannerMap.setView([parseFloat(data[0].lat), parseFloat(data[0].lon)], 14);
+                        showToast(`Centrado en ${data[0].display_name.split(',')[0]}`);
+                    } else {
+                        showToast('Lugar no encontrado');
+                    }
+                } catch {
+                    showToast('Error al buscar ubicación');
+                }
+            });
+
+            // Botón "Iniciar Navegación" -> pasa a pestaña Navegar
+            document.getElementById('btn-start-navigation').addEventListener('click', () => {
+                switchTab('navigate');
+            });
+
+            // Guardar ruta en Perfil
+            document.getElementById('btn-save-route').addEventListener('click', () => {
+                if (state.routePoints.length < 2) {
+                    showToast('Añade al menos 2 puntos primero');
+                    return;
+                }
+                let d = 0, g = 0;
+                for (let i = 1; i < state.routePoints.length; i++) {
+                    d += calcHaversine(state.routePoints[i - 1][0], state.routePoints[i - 1][1], state.routePoints[i][0], state.routePoints[i][1]);
+                    const diff = state.routePoints[i][2] - state.routePoints[i - 1][2];
+                    if (diff > 0) g += diff;
+                }
+                state.savedRoutes.unshift({
+                    id: 'saved_' + Date.now(),
+                    name: state.activeRouteName,
+                    sport: state.plannerSport.toUpperCase(),
+                    distance: parseFloat(d.toFixed(1)),
+                    gain: Math.round(g),
+                    coords: [...state.routePoints]
+                });
+                showToast('Ruta guardada en tu Perfil');
+            });
+
+            // Descargar GPX
+            function exportPointsToGPX(name, coords) {
+                const trkpts = coords.map(c => `<trkpt lat="${c[0]}" lon="${c[1]}"><ele>${c[2] || 0}</ele></trkpt>`).join('');
+                const gpx = `<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="LibreRuta Android"><trk><name>${name}</name><trkseg>${trkpts}</trkseg></trk></gpx>`;
+                const blob = new Blob([gpx], { type: 'application/gpx+xml' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = name.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '.gpx';
+                a.click();
+                URL.revokeObjectURL(url);
+                showToast('Archivo .GPX descargado');
+            }
+
+            document.getElementById('btn-download-gpx').addEventListener('click', () => {
+                if (state.routePoints.length < 2) return;
+                exportPointsToGPX(state.activeRouteName, state.routePoints);
+            });
+
+            // ---------------------------------------------------------------------
+            // 7. PANTALLA 3: NAVEGACIÓN GPS EN VIVO PASO A PASO
+            // ---------------------------------------------------------------------
+            const navMap = L.map('nav-map', {
+                center: [40.268, -5.252],
+                zoom: 16,
+                layers: [L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 17 })]
+            });
+            const navPolyline = L.polyline([], { color: '#84b018', weight: 6 }).addTo(navMap);
+            const navUserMarker = L.marker([40.268, -5.252], {
+                icon: L.divIcon({ className: '', html: `<div class="gps-dot"></div>`, iconSize: [20, 20], iconAnchor: [10, 10] })
+            }).addTo(navMap);
+
+            const TURN_PROMPTS = [
+                { dist: '140 m', text: 'Gira a la derecha hacia Senda de los Barrerones', icon: 'corner-up-right' },
+                { dist: '420 m', text: 'Continúa recto siguiendo marcas amarillas PR-AV 17', icon: 'arrow-up' },
+                { dist: '85 m', text: 'Gira ligeramente a la izquierda bordeando el arroyo', icon: 'corner-up-left' },
+                { dist: '210 m', text: 'Mantente a la derecha hacia Mirador del Circo', icon: 'trending-up' }
+            ];
+
+            function startLiveNavigation() {
+                setTimeout(() => navMap.invalidateSize(), 60);
+                const pts = state.routePoints.length > 1 ? state.routePoints : COMMUNITY_TOURS[0].coords;
+                const latlngs = pts.map(p => [p[0], p[1]]);
+                navPolyline.setLatLngs(latlngs);
+                navUserMarker.setLatLng(latlngs[0]);
+                navMap.setView(latlngs[0], 16);
+
+                clearInterval(state.navInterval);
+                state.navPaused = false;
+                document.getElementById('pause-text').textContent = 'Pausar';
+
+                // Intentar GPS real del dispositivo si está disponible
+                if ('geolocation' in navigator) {
+                    navigator.geolocation.getCurrentPosition(
+                        (pos) => {
+                            document.getElementById('nav-gps-status').textContent = `GPS Real (±${Math.round(pos.coords.accuracy)}m)`;
+                        },
+                        () => {
+                            document.getElementById('nav-gps-status').textContent = 'Simulación Ruta Activa';
+                        }
+                    );
+                }
+
+                let step = 0;
+                state.navInterval = setInterval(() => {
+                    if (state.navPaused) return;
+                    state.navSeconds++;
+                    step++;
+
+                    const mins = Math.floor(state.navSeconds / 60).toString().padStart(2, '0');
+                    const secs = (state.navSeconds % 60).toString().padStart(2, '0');
+                    document.getElementById('nav-timer').textContent = `${mins}:${secs}`;
+
+                    // Avanzar suavemente sobre el track
+                    const idx = step % latlngs.length;
+                    const currentPt = pts[idx];
+                    navUserMarker.setLatLng([currentPt[0], currentPt[1]]);
+                    navMap.panTo([currentPt[0], currentPt[1]]);
+
+                    document.getElementById('nav-altitude').textContent = Math.round(currentPt[2] || 1850).toLocaleString('es-ES');
+                    document.getElementById('nav-covered').textContent = (1.25 + step * 0.03).toFixed(2);
+                    document.getElementById('nav-speed').textContent = (4.4 + (step % 5) * 0.2).toFixed(1);
+
+                    if (step % 5 === 0) {
+                        const prompt = TURN_PROMPTS[(step / 5) % TURN_PROMPTS.length];
+                        document.getElementById('nav-turn-dist').textContent = prompt.dist;
+                        document.getElementById('nav-instruction').textContent = prompt.text;
+                    }
+                }, 1000);
+            }
+
+            document.getElementById('btn-nav-pause').addEventListener('click', () => {
+                state.navPaused = !state.navPaused;
+                document.getElementById('pause-text').textContent = state.navPaused ? 'Reanudar' : 'Pausar';
+                showToast(state.navPaused ? 'Navegación en pausa' : 'Navegación reanudada');
+            });
+
+            document.getElementById('btn-nav-stop').addEventListener('click', () => {
+                clearInterval(state.navInterval);
+                showToast('Actividad finalizada y guardada');
+                switchTab('profile');
+            });
+
+            // ---------------------------------------------------------------------
+            // 8. PANTALLA 4: PERFIL (RUTAS GUARDADAS Y MAPAS OFFLINE)
+            // ---------------------------------------------------------------------
+            function renderSavedRoutes() {
+                document.getElementById('saved-routes-count').textContent = state.savedRoutes.length;
+                const list = document.getElementById('ptab-saved');
+                list.innerHTML = state.savedRoutes.map(r => `
+                    <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-xs flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <span class="text-[10px] font-extrabold uppercase text-komoot-lime">${r.sport}</span>
+                            <h4 class="text-xs font-extrabold text-komoot-dark truncate">${r.name}</h4>
+                            <div class="text-[11px] text-slate-500 mt-0.5">${r.distance} km • +${r.gain} m desnivel</div>
+                        </div>
+                        <button onclick="window.libreApp.loadSavedRoute('${r.id}')" class="px-3 py-2 rounded-xl bg-komoot-bright text-white text-xs font-extrabold shrink-0">
+                            Abrir
+                        </button>
+                    </div>
+                `).join('');
+            }
+
+            function renderOfflineRegions() {
+                const container = document.getElementById('offline-regions-list');
+                container.innerHTML = OFFLINE_REGIONS.map(reg => `
+                    <div class="bg-white rounded-2xl p-3.5 border border-slate-200 flex items-center justify-between gap-2">
+                        <div>
+                            <div class="text-xs font-extrabold text-komoot-dark">${reg.name}</div>
+                            <div class="text-[11px] text-slate-500">${reg.size} • Topográfico + Senderos</div>
+                        </div>
+                        <button onclick="window.libreApp.toggleOfflineRegion('${reg.id}')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition ${reg.downloaded ? 'bg-komoot-tint text-komoot-lime border border-komoot-border' : 'bg-komoot-dark text-white'}">
+                            ${reg.downloaded ? '✓ Descargado' : 'Descargar Gratis'}
+                        </button>
+                    </div>
+                `).join('');
+            }
+
+            document.querySelectorAll('.profile-tab').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const tab = btn.dataset.ptab;
+                    document.querySelectorAll('.profile-tab').forEach(b => {
+                        b.classList.remove('active', 'text-komoot-lime', 'border-komoot-lime', 'font-extrabold');
+                        b.classList.add('text-slate-500', 'border-transparent', 'font-bold');
+                    });
+                    btn.classList.add('active', 'text-komoot-lime', 'border-komoot-lime', 'font-extrabold');
+                    btn.classList.remove('text-slate-500', 'border-transparent');
+
+                    document.getElementById('ptab-saved').classList.toggle('hidden', tab !== 'saved');
+                    document.getElementById('ptab-offline').classList.toggle('hidden', tab !== 'offline');
+                });
+            });
+
+            // ---------------------------------------------------------------------
+            // 9. MODAL DE IMPORTACIÓN GPX / KML / GEOJSON / WIKILOC / KOMOOT
+            // ---------------------------------------------------------------------
+            const importModal = document.getElementById('import-modal');
+            document.getElementById('btn-open-import-modal').addEventListener('click', () => importModal.classList.remove('hidden'));
+            document.getElementById('btn-close-import').addEventListener('click', () => importModal.classList.add('hidden'));
+
+            document.getElementById('gpx-file-input').addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    try {
+                        const text = ev.target.result;
+                        const pts = [];
+                        if (file.name.toLowerCase().endsWith('.geojson') || file.name.toLowerCase().endsWith('.json')) {
+                            const json = JSON.parse(text);
+                            const coords = json.features?.[0]?.geometry?.coordinates || json.geometry?.coordinates || [];
+                            coords.forEach(c => pts.push([c[1], c[0], c[2] || 1200]));
+                        } else {
+                            const xml = new DOMParser().parseFromString(text, 'text/xml');
+                            const nodes = xml.querySelectorAll('trkpt, rtept, wpt');
+                            nodes.forEach(n => {
+                                const lat = parseFloat(n.getAttribute('lat'));
+                                const lon = parseFloat(n.getAttribute('lon'));
+                                const ele = parseFloat(n.querySelector('ele')?.textContent || '1200');
+                                if (!isNaN(lat) && !isNaN(lon)) pts.push([lat, lon, ele]);
+                            });
+                        }
+                        if (pts.length > 1) {
+                            state.activeRouteName = file.name.replace(/\.[^/.]+$/, '');
+                            state.routePoints = pts;
+                            importModal.classList.add('hidden');
+                            switchTab('planner');
+                            refreshPlannerRoute(true);
+                            showToast(`Ruta "${state.activeRouteName}" importada (${pts.length} pts)`);
+                        } else {
+                            showToast('No se hallaron puntos válidos en el archivo');
+                        }
+                    } catch {
+                        showToast('Error al procesar el archivo');
+                    }
+                };
+                reader.readAsText(file);
+                e.target.value = '';
+            });
+
+            document.getElementById('btn-import-url').addEventListener('click', () => {
+                const urlVal = document.getElementById('external-url-input').value.trim();
+                if (!urlVal) {
+                    showToast('Pega un enlace de Wikiloc o Komoot');
+                    return;
+                }
+                const isWikiloc = urlVal.includes('wikiloc');
+                state.activeRouteName = isWikiloc ? 'Track Importado de Wikiloc' : 'Tour Importado de Komoot';
+                state.routePoints = [...COMMUNITY_TOURS[1].coords];
+                importModal.classList.add('hidden');
+                switchTab('planner');
+                refreshPlannerRoute(true);
+                showToast(`${state.activeRouteName} cargado en mapa`);
+            });
+
+            // ---------------------------------------------------------------------
+            // 10. ACCIONES GLOBALES EXPUESTAS
+            // ---------------------------------------------------------------------
+            window.libreApp = {
+                loadCommunityTour: (id) => {
+                    const tour = COMMUNITY_TOURS.find(t => t.id === id);
+                    if (!tour) return;
+                    state.activeRouteName = tour.title;
+                    state.routePoints = [...tour.coords];
+                    switchTab('planner');
+                    refreshPlannerRoute(true);
+                    showToast(`Cargada: ${tour.title}`);
+                },
+                downloadTourGPX: (id) => {
+                    const tour = COMMUNITY_TOURS.find(t => t.id === id);
+                    if (tour) exportPointsToGPX(tour.title, tour.coords);
+                },
+                loadSavedRoute: (id) => {
+                    const saved = state.savedRoutes.find(r => r.id === id);
+                    if (!saved) return;
+                    state.activeRouteName = saved.name;
+                    state.routePoints = [...saved.coords];
+                    switchTab('planner');
+                    refreshPlannerRoute(true);
+                },
+                toggleOfflineRegion: (id) => {
+                    const reg = OFFLINE_REGIONS.find(r => r.id === id);
+                    if (!reg) return;
+                    reg.downloaded = !reg.downloaded;
+                    renderOfflineRegions();
+                    showToast(reg.downloaded ? `Mapa "${reg.name}" descargado gratis` : 'Mapa eliminado de memoria');
+                }
+            };
+
+            // Inicializar vistas
+            state.routePoints = [...COMMUNITY_TOURS[0].coords];
+            renderCommunityFeed();
+            refreshPlannerRoute(true);
+            renderSavedRoutes();
+            renderOfflineRegions();
+
+            // Registrar Service Worker para PWABuilder y modo offline
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('./sw.js')
+                    .catch(err => console.log('Error SW:', err));
+            }
+        });
+    </script>
+</body>
+</html>
